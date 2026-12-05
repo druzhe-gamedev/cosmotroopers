@@ -1,4 +1,4 @@
 {
 	"name": "Application",
-	"references": ["Core", "VContainer", "UniRx", "UniTask", "Unity.TextMeshPro", "DOTween.Modules", "IsExternalInit"]
+	"references": ["Core", "Infrastructure", "VContainer", "UniRx", "UniTask", "Unity.TextMeshPro", "DOTween.Modules", "IsExternalInit"]
 }

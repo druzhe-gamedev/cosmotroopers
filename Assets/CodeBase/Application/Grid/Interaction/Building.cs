@@ -1,5 +1,7 @@
 ﻿using System;
+using CodeBase.Application.Battle.Player.Camera;
 using CodeBase.Application.Factory.Config;
+using CodeBase.Application.Factory.Infrastructure;
 using CodeBase.Application.Factory.View;
 using CodeBase.Core.Factory;
 using CodeBase.Core.Factory.Grid;
@@ -16,23 +18,15 @@ namespace CodeBase.Application.Grid.Interaction
     public record ValidNodePositioning(NodePositioning NodePositioning, float Y) : NodeViewPositioning;
     public record WrongNodePositioning : NodeViewPositioning
     {
-        public static WrongNodePositioning Default
-        {
-            get
-            {
-                _default ??= new WrongNodePositioning();
-
-                return _default;
-            }
-        }
-        private static WrongNodePositioning _default;
-        
+        public static WrongNodePositioning Default => _default.Value;
+        private static readonly Lazy<WrongNodePositioning> _default = new();
     }
     public abstract record NodeViewPositioning;
     
     public class Building : MonoBehaviour
     {
-        [Inject] private Camera _camera;
+        [Inject] private CameraProvider _cameraProvider;
+        [Inject] private NodesFactory _nodesFactory;
         [Inject] private GridMap _gridMap;
         [SerializeField] private Vector2 _offset;
         [SerializeField] private float _hologramSpeed;
@@ -88,7 +82,7 @@ namespace CodeBase.Application.Grid.Interaction
                           
                           Vector2Int lookVector = _nodeRotation.ToVector();
                           Vector3 forward = Vector3.right * lookVector.X + Vector3.forward * lookVector.Y;
-
+я
                           _hologram.transform.DORotateQuaternion(
                               Quaternion.LookRotation(forward, Vector3.up),
                               1 / _hologramRotationSpeed
@@ -99,7 +93,13 @@ namespace CodeBase.Application.Grid.Interaction
                       .WithLatestFrom(validPositioningStream, (_, positioning) => positioning)
                       .Where(CanSetupNode)
                       .Where(_ => !EventSystem.current.IsPointerOverGameObject() && Input.GetMouseButtonDown(0))
-                      .Subscribe(InstantiateNode)
+                      .Subscribe(nodePositioning => _nodesFactory.TryInstantiateNode(
+                              nodePositioning,
+                              _factoryNodeAsset,
+                              _nodeRotation,
+                              _gridMap
+                          )
+                      )
                       .AddTo(this);
         }
 
@@ -109,33 +109,16 @@ namespace CodeBase.Application.Grid.Interaction
                 new Vector2Int(_factoryNodeAsset.Size.x, _factoryNodeAsset.Size.y)
             );
         
-        private void InstantiateNode(ValidNodePositioning nodePositioning)
+        private NodeViewPositioning GetNodePositioning()
         {
-            FactoryNodeView factoryNodeView = Instantiate(_factoryNodeAsset.FactoryNodeView);
-            Vector2Int position = nodePositioning.NodePositioning.Position;
-            factoryNodeView.transform.position = new Vector3(position.X, nodePositioning.Y, position.Y);
-
-            Vector2Int lookVector = _nodeRotation.ToVector();
-            Vector3 forward = Vector3.right * lookVector.X + Vector3.forward * lookVector.Y;
-            factoryNodeView.transform.forward = forward;
-
-            FactoryNode node = _factoryNodeAsset.CreateNode(_gridMap, nodePositioning.NodePositioning);
-            _gridMap.TryAddNode(node);
-            factoryNodeView.Setup(node);
-        }
-        
-        private NodeViewPositioning GetNodePositioning() 
-        {
-            bool raycast = Physics.Raycast(
-                new Ray(_camera.ScreenToWorldPoint(Input.mousePosition), _camera.transform.forward),
-                out RaycastHit raycastHit);
+            bool raycast = InteractionHelper.CheckRaycastFromMousePosition(_cameraProvider.Camera, out RaycastHit hit);
 
             if (!raycast || _factoryNodeAsset == null)
                 return WrongNodePositioning.Default;
             
-            Vector3 targetPosition = Vector3.right * (int)Math.Ceiling(raycastHit.point.x + _offset.x) +
-                                     Vector3.forward * (int)Math.Ceiling(raycastHit.point.z + _offset.y) +
-                                     raycastHit.normal * _offsetY;
+            Vector3 targetPosition = Vector3.right * (int)Math.Ceiling(hit.point.x + _offset.x) +
+                                     Vector3.forward * (int)Math.Ceiling(hit.point.z + _offset.y) +
+                                     hit.normal * _offsetY;
 
             Vector2Int gridPosition = new ((int)targetPosition.x, (int)targetPosition.z);
 

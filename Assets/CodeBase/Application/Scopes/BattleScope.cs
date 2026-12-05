@@ -1,6 +1,9 @@
-﻿using CodeBase.Application.Common.UI;
+﻿using CodeBase.Application.Battle.Player.Camera;
+using CodeBase.Application.Battle.Player.Movement;
+using CodeBase.Application.Common.UI;
 using CodeBase.Application.Factory.Config;
 using CodeBase.Application.Factory.EntryPoints;
+using CodeBase.Application.Factory.Infrastructure;
 using CodeBase.Application.Grid.Interaction;
 using CodeBase.Core.Factory.Grid;
 using UnityEngine;
@@ -23,15 +26,23 @@ namespace CodeBase.Application.Scopes
                 entryPoints.Add<FactoryPresenter>();
                 entryPoints.Add<FactoryUI>();
             });
-            
-            builder.RegisterComponentInHierarchy<Camera>();
+
+            builder.Register(_ =>
+            {
+                CameraProvider cameraProvider = new(FindFirstObjectByType<Camera>());
+
+                return cameraProvider;
+            }, Lifetime.Singleton);
             builder.Register<GridMap>(Lifetime.Singleton);
             builder.Register<UIFactory>(Lifetime.Singleton);
+            builder.Register<NodesFactory>(Lifetime.Singleton);
             builder.RegisterComponent(_uiConfig);
             builder.RegisterComponent(_factoryAssets);
             
             builder.RegisterComponentInNewPrefab(_building, Lifetime.Singleton);
             builder.RegisterComponentInNewPrefab(_uiConfig.HUD, Lifetime.Singleton);
+
+            builder.Register<InputService>(Lifetime.Singleton);
         }
     }
 }
